@@ -277,6 +277,13 @@ function biohazardSvgDataUrl(color) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+// Legend swatches reuse this same SVG (not the rasterized map-icon
+// badge) so the color is pixel-identical to what's drawn on the map.
+const belowLimitSwatch = document.getElementById("swatch-below-limit");
+if (belowLimitSwatch) belowLimitSwatch.style.backgroundImage = `url("${biohazardSvgDataUrl("#ffffff")}")`;
+const aboveLimitSwatch = document.getElementById("swatch-above-limit");
+if (aboveLimitSwatch) aboveLimitSwatch.style.backgroundImage = `url("${biohazardSvgDataUrl("#e63946")}")`;
+
 async function makeBiohazardIcon(color, size = 48) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -303,14 +310,20 @@ async function makeBiohazardIcon(color, size = 48) {
 
 // Three ids the UI's sub-tabs cover - only "ecoli" currently has a
 // fetch script/data file behind it (see pipeline/fetch_contaminants.py).
+// Keep labels/units in sync with CONTAMINANT_THRESHOLDS in
+// pipeline/config.py - duplicated here since psp/asp have no GeoJSON of
+// their own yet to read a unit back out of (ecoli's legend caption uses
+// the loaded data's own "unit" field instead, see loadContaminants).
 const CONTAMINANT_TABS = ["ecoli", "psp", "asp"];
+const CONTAMINANT_LABELS = { ecoli: "E. coli", psp: "PSP Biotoxin", asp: "ASP Toxin" };
+const CONTAMINANT_UNITS = { ecoli: "Most Probable Number per 100 mL", psp: "µg/100g", asp: "ppm" };
 let activeContaminantTab = "ecoli";
 
-function drawTimeSeries(canvas, series, limit) {
+function drawTimeSeries(canvas, series, limit, unit) {
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  const padL = 32, padR = 8, padT = 10, padB = 18;
+  const padL = 40, padR = 8, padT = 10, padB = 18;
   const plotW = W - padL - padR, plotH = H - padT - padB;
 
   const toTime = (iso) => new Date(`${iso}T00:00:00Z`).getTime();
@@ -371,6 +384,17 @@ function drawTimeSeries(canvas, series, limit) {
     ctx.fillText(String(v), padL - 4, y + 3);
   }
 
+  if (unit) {
+    ctx.save();
+    ctx.translate(9, padT + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#9fb0c3";
+    ctx.font = "9px sans-serif";
+    ctx.fillText(unit, 0, 0);
+    ctx.restore();
+  }
+
   ctx.textAlign = "left";
   const fmt = (t) => new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "short" });
   ctx.fillText(fmt(minX), padL, padT + plotH + 14);
@@ -425,7 +449,7 @@ function showContaminantPopup(feature) {
 
   function render(id) {
     const c = contaminants[id];
-    drawTimeSeries(canvas, c.series, c.regulatory_limit);
+    drawTimeSeries(canvas, c.series, c.regulatory_limit, c.unit);
     reading.className = `reading ${c.status}`;
     reading.textContent =
       `Latest: ${c.latest_value} ${c.unit} on ${c.latest_date} ` +
@@ -443,9 +467,15 @@ function showContaminantPopup(feature) {
 
 function updateContaminantNote() {
   const note = document.getElementById("contaminant-note");
-  if (!note) return;
-  note.textContent =
-    activeContaminantTab === "ecoli" ? "" : "No public data source found yet for this contaminant.";
+  if (note) {
+    note.textContent =
+      activeContaminantTab === "ecoli" ? "" : "No public data source found yet for this contaminant.";
+  }
+  const unitEl = document.getElementById("legend-contaminants-unit");
+  if (unitEl) {
+    unitEl.textContent =
+      `${CONTAMINANT_LABELS[activeContaminantTab]} (${CONTAMINANT_UNITS[activeContaminantTab]})`;
+  }
 }
 
 async function loadContaminants() {
@@ -477,7 +507,13 @@ async function loadContaminants() {
       layout: {
         "icon-image": ["case", ["==", ["get", "status"], "above"], "biohazard-red", "biohazard-white"],
         "icon-size": 0.5,
-        "icon-allow-overlap": false,
+        // Always render every site regardless of zoom, same as the
+        // aquaculture/outfalls circle layers (which have no collision
+        // detection to begin with) - a symbol layer defaults to hiding
+        // overlapping icons and revealing more as you zoom in, which
+        // made the site count look like it was changing with zoom.
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
       },
     });
 

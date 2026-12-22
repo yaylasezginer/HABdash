@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>HABdash</title>
 <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
-<link rel="stylesheet" href="style.css?v=3" />
+<link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <div id="map"></div>
@@ -78,13 +78,14 @@
         <span class="swatch swatch-dot" style="background:#6b4226"></span>
       </div>
       <div id="legend-contaminants">
+        <div class="legend-unit" id="legend-contaminants-unit"></div>
         <div class="legend-row">
-          <span>Testing site, below limit</span>
-          <span class="swatch swatch-dot" style="background:#ffffff; border:1px solid #556"></span>
+          <span>Below limit</span>
+          <span class="swatch swatch-biohazard" id="swatch-below-limit"></span>
         </div>
         <div class="legend-row">
-          <span>Testing site, above limit</span>
-          <span class="swatch swatch-dot" style="background:#e63946"></span>
+          <span>Above limit</span>
+          <span class="swatch swatch-biohazard" id="swatch-above-limit"></span>
         </div>
       </div>
     </div>

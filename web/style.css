@@ -85,6 +85,7 @@ html, body { height: 100%; margin: 0; }
   color: #c3ccd6;
 }
 .legend-row:first-child { margin-top: 0; }
+.legend-unit { font-size: 10.5px; color: #8b97a6; }
 .swatch {
   display: inline-block;
   width: 11px;
@@ -93,6 +94,14 @@ html, body { height: 100%; margin: 0; }
   flex-shrink: 0;
 }
 .swatch-dot { border-radius: 50%; }
+.swatch-biohazard {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
 .swatch-line {
   width: 16px;
   height: 3px;
