@@ -44,6 +44,7 @@ map.on("load", async () => {
   await loadPFMA();
   await loadAquaculture();
   await loadOutfalls();
+  await loadContaminants();
   updateScaleBar();
 });
 
@@ -255,6 +256,264 @@ async function loadOutfalls() {
   }
 }
 
+// Public-domain biohazard trefoil (Wikimedia Commons "Biohazard_symbol.svg" -
+// "ineligible for copyright, consists entirely of ... common property").
+// Recolored per status by swapping in `color` for its fill/stroke, then
+// rasterized onto a small dark badge (via canvas, not MapLibre's SDF icon
+// support) so a single non-SDF image gives an exact white/red render.
+function biohazardSvgDataUrl(color) {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-26 -28 52 52">' +
+    '<defs><clipPath id="b"><circle cy="-15" r="9.5"/><circle cy="-15" r="9.5" transform="rotate(120)"/>' +
+    '<circle cy="-15" r="9.5" transform="rotate(240)"/></clipPath>' +
+    '<mask id="a" width="60" height="60" x="-30" y="-30" maskUnits="userSpaceOnUse">' +
+    '<path fill="#fff" d="M-27-27h54v54h-54z"/><path d="M2-23v-4h-4v4M-.5-6v4h1v-4"/><circle cy="-15" r="10.5"/>' +
+    '<g transform="rotate(120)"><path d="M2-23v-4h-4v4M-.5-6v4h1v-4"/><circle cy="-15" r="10.5"/></g>' +
+    '<g transform="rotate(240)"><path d="M2-23v-4h-4v4M-.5-6v4h1v-4"/><circle cy="-15" r="10.5"/></g>' +
+    '<circle r="3"/></mask></defs>' +
+    `<g mask="url(#a)" fill="${color}"><circle cy="-11" r="15"/><circle cy="-11" r="15" transform="rotate(120)"/>` +
+    `<circle cy="-11" r="15" transform="rotate(240)"/></g>` +
+    `<circle r="11.75" fill="none" stroke="${color}" stroke-width="3.5" clip-path="url(#b)"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+async function makeBiohazardIcon(color, size = 48) {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size / 2 - 1.5, 0, 2 * Math.PI);
+  ctx.fillStyle = "#10141a";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+
+  const img = new Image();
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = reject;
+    img.src = biohazardSvgDataUrl(color);
+  });
+  const pad = size * 0.16;
+  ctx.drawImage(img, pad, pad, size - 2 * pad, size - 2 * pad);
+  return ctx.getImageData(0, 0, size, size);
+}
+
+// Three ids the UI's sub-tabs cover - only "ecoli" currently has a
+// fetch script/data file behind it (see pipeline/fetch_contaminants.py).
+const CONTAMINANT_TABS = ["ecoli", "psp", "asp"];
+let activeContaminantTab = "ecoli";
+
+function drawTimeSeries(canvas, series, limit) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const padL = 32, padR = 8, padT = 10, padB = 18;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const toTime = (iso) => new Date(`${iso}T00:00:00Z`).getTime();
+  const times = series.map((s) => toTime(s[0]));
+  const minX = Math.min(...times), maxX = Math.max(...times);
+  const maxVal = Math.max(limit, ...series.map((s) => s[1]));
+  // Log scale - concentrations here span orders of magnitude (1 to
+  // 2500+ MPN/100mL), a linear axis would flatten everything near zero.
+  const logMax = Math.log10(Math.max(maxVal, 10)) * 1.08;
+
+  const xPos = (t) => padL + (maxX === minX ? plotW / 2 : ((t - minX) / (maxX - minX)) * plotW);
+  const yPos = (v) => padT + plotH - (Math.log10(Math.max(v, 1)) / logMax) * plotH;
+
+  ctx.strokeStyle = "#3a4452";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT);
+  ctx.lineTo(padL, padT + plotH);
+  ctx.lineTo(padL + plotW, padT + plotH);
+  ctx.stroke();
+
+  ctx.setLineDash([4, 3]);
+  ctx.strokeStyle = "#e63946";
+  const ly = yPos(limit);
+  ctx.beginPath();
+  ctx.moveTo(padL, ly);
+  ctx.lineTo(padL + plotW, ly);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.strokeStyle = "#6fa8c9";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  series.forEach((s, i) => {
+    const x = xPos(toTime(s[0]));
+    const y = yPos(s[1]);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  series.forEach((s) => {
+    const x = xPos(toTime(s[0]));
+    const y = yPos(s[1]);
+    ctx.fillStyle = s[1] > limit ? "#ff6b6b" : "#d7ecf7";
+    ctx.beginPath();
+    ctx.arc(x, y, 2, 0, 2 * Math.PI);
+    ctx.fill();
+  });
+
+  ctx.fillStyle = "#9fb0c3";
+  ctx.font = "9px sans-serif";
+  ctx.textAlign = "right";
+  for (let p = 0; Math.pow(10, p) <= Math.pow(10, Math.ceil(logMax)); p++) {
+    const v = Math.pow(10, p);
+    const y = yPos(v);
+    if (y < padT - 2 || y > padT + plotH + 2) continue;
+    ctx.fillText(String(v), padL - 4, y + 3);
+  }
+
+  ctx.textAlign = "left";
+  const fmt = (t) => new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "short" });
+  ctx.fillText(fmt(minX), padL, padT + plotH + 14);
+  ctx.textAlign = "right";
+  ctx.fillText(fmt(maxX), padL + plotW, padT + plotH + 14);
+  ctx.textAlign = "left";
+}
+
+function showContaminantPopup(feature) {
+  const props = feature.properties;
+  // GeoJSON-source features serialize non-primitive property values to
+  // JSON strings when they come back through a MapLibre event, so the
+  // nested `contaminants` object (unlike the flat has_<id>/status fields
+  // set in loadContaminants) needs parsing back out here.
+  const contaminants =
+    typeof props.contaminants === "string" ? JSON.parse(props.contaminants) : props.contaminants;
+  const available = CONTAMINANT_TABS.filter((id) => contaminants[id]);
+  const initial = available.includes(activeContaminantTab) ? activeContaminantTab : available[0];
+
+  const container = document.createElement("div");
+  container.className = "contaminant-popup";
+
+  const title = document.createElement("h3");
+  title.textContent = `Site ${props.site}`;
+  container.appendChild(title);
+
+  const sector = document.createElement("div");
+  sector.className = "muted";
+  sector.textContent = `Sector ${props.sector}`;
+  container.appendChild(sector);
+
+  let select = null;
+  if (available.length > 1) {
+    select = document.createElement("select");
+    available.forEach((id) => {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = contaminants[id].label;
+      if (id === initial) opt.selected = true;
+      select.appendChild(opt);
+    });
+    container.appendChild(select);
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 260;
+  canvas.height = 140;
+  container.appendChild(canvas);
+
+  const reading = document.createElement("div");
+  container.appendChild(reading);
+
+  function render(id) {
+    const c = contaminants[id];
+    drawTimeSeries(canvas, c.series, c.regulatory_limit);
+    reading.className = `reading ${c.status}`;
+    reading.textContent =
+      `Latest: ${c.latest_value} ${c.unit} on ${c.latest_date} ` +
+      `(limit ${c.regulatory_limit} ${c.unit}, ${c.status} limit)`;
+  }
+
+  render(initial);
+  if (select) select.addEventListener("change", (e) => render(e.target.value));
+
+  new maplibregl.Popup({ maxWidth: "280px" })
+    .setLngLat(feature.geometry.coordinates)
+    .setDOMContent(container)
+    .addTo(map);
+}
+
+function updateContaminantNote() {
+  const note = document.getElementById("contaminant-note");
+  if (!note) return;
+  note.textContent =
+    activeContaminantTab === "ecoli" ? "" : "No public data source found yet for this contaminant.";
+}
+
+async function loadContaminants() {
+  try {
+    const res = await fetch(`data/contaminants.geojson?_=${Date.now()}`);
+    if (!res.ok) throw new Error("no contaminants file");
+    const geojson = await res.json();
+
+    for (const feature of geojson.features) {
+      const c = feature.properties.contaminants;
+      feature.properties.status = Object.values(c).some((x) => x.status === "above") ? "above" : "below";
+      for (const id of CONTAMINANT_TABS) feature.properties[`has_${id}`] = !!c[id];
+    }
+
+    map.addSource("contaminants", { type: "geojson", data: geojson });
+
+    const [whiteIcon, redIcon] = await Promise.all([
+      makeBiohazardIcon("#ffffff"),
+      makeBiohazardIcon("#e63946"),
+    ]);
+    map.addImage("biohazard-white", whiteIcon);
+    map.addImage("biohazard-red", redIcon);
+
+    map.addLayer({
+      id: "contaminants-icon",
+      type: "symbol",
+      source: "contaminants",
+      filter: ["==", ["get", `has_${activeContaminantTab}`], true],
+      layout: {
+        "icon-image": ["case", ["==", ["get", "status"], "above"], "biohazard-red", "biohazard-white"],
+        "icon-size": 0.5,
+        "icon-allow-overlap": false,
+      },
+    });
+
+    map.on("click", "contaminants-icon", (e) => showContaminantPopup(e.features[0]));
+    map.on("mouseenter", "contaminants-icon", () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", "contaminants-icon", () => {
+      map.getCanvas().style.cursor = "";
+    });
+
+    updateContaminantNote();
+  } catch (err) {
+    console.warn("contaminants not available:", err);
+  }
+}
+
+document.querySelectorAll("#contaminants-subtabs .seg-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#contaminants-subtabs .seg-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeContaminantTab = btn.dataset.contaminant;
+    if (map.getLayer("contaminants-icon")) {
+      map.setFilter("contaminants-icon", ["==", ["get", `has_${activeContaminantTab}`], true]);
+    }
+    updateContaminantNote();
+  });
+});
+
+document.getElementById("toggle-contaminants").addEventListener("change", (e) => {
+  const visibility = e.target.checked ? "visible" : "none";
+  if (map.getLayer("contaminants-icon")) map.setLayoutProperty("contaminants-icon", "visibility", visibility);
+  document.getElementById("contaminants-subtabs").style.display = e.target.checked ? "" : "none";
+  setLegendVisible("legend-contaminants", e.target.checked);
+});
+
 let cachedMeta = null;
 let activeWindow = "weekly";
 
@@ -317,9 +576,12 @@ function setActiveWindow(name) {
   renderMeta();
 }
 
-document.querySelectorAll(".seg-btn").forEach((btn) => {
+// Scoped to [data-window] buttons specifically - a plain ".seg-btn"
+// selector would also match the contaminants sub-tabs below (same CSS
+// class, different data attribute) and cross-deactivate them.
+document.querySelectorAll(".seg-btn[data-window]").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".seg-btn[data-window]").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     setActiveWindow(btn.dataset.window);
   });

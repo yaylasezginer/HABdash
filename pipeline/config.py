@@ -59,6 +59,48 @@ CHLOR_MAX = 40.0
 # once the cmocean package is imported (see composite.py).
 CHLOR_COLORMAP = "cmo.algae"
 
+# Contaminant testing sites (shellfish safety layer). ECCC's Shellfish
+# Water Classification Program (SWCP) publishes Canada-wide fecal
+# coliform ("E. coli") results; no public source has been found yet for
+# PSP or ASP biotoxin results, so those two contaminant ids are reserved
+# in CONTAMINANT_THRESHOLDS but no fetch script produces them.
+# https://open.canada.ca/data/en/dataset/6417332a-7f37-49bd-8be9-ce0402deed2a
+SWCP_SITES_URL = (
+    "https://data-donnees.az.ec.gc.ca/api/file"
+    "?path=%2Fsubstances%2Fmonitor"
+    "%2Fshellfish-water-classification-program-marine-water-quality-data-in-canada"
+    "%2FShellfish_Sites_Mollusques.csv"
+)
+SWCP_SAMPLES_URL = (
+    "https://data-donnees.az.ec.gc.ca/api/file"
+    "?path=%2Fsubstances%2Fmonitor"
+    "%2Fshellfish-water-classification-program-marine-water-quality-data-in-canada"
+    "%2FShellfish_Samples_Mollusques_Echantillons.csv"
+)
+# Status_Etat_Code in the sites file: not documented in ECCC's own data
+# dictionary, but checked empirically against sample recency - "1" sites
+# are 99.7% likely to have a sample since 2023, "0" sites are 98%
+# likely to predate 2023, so "1" is treated as "still actively sampled".
+SWCP_ACTIVE_STATUS_CODE = "1"
+
+# The Canadian Shellfish Sanitation Program (CSSP) classifies a growing
+# area "Approved" when fecal coliform's median/geometric mean is
+# <=14 MPN/100mL AND no more than 10% of samples exceed 43 MPN/100mL -
+# a multi-sample statistic over a survey, not a single-reading limit.
+# The dashboard only has "most recent single sample" per site to show,
+# so 43 MPN/100mL (the standard's own single-sample ceiling) is used as
+# the per-reading above/below cut for that site's biohazard marker color.
+# https://inspection.canada.ca/en/food-guidance-commodity/fish/canadian-shellfish-sanitation-program
+CONTAMINANT_THRESHOLDS = {
+    "ecoli": {
+        "label": "E. coli (fecal coliform)",
+        "unit": "MPN/100 mL",
+        "regulatory_limit": 43,
+    },
+    "psp": {"label": "Paralytic Shellfish Poisoning Biotoxin", "unit": "µg/100g", "regulatory_limit": 80},
+    "asp": {"label": "Amnesic Shellfish Poisoning Toxin", "unit": "ppm", "regulatory_limit": 20},
+}
+
 import os as _os
 
 # Anchored to the project root (one level up from pipeline/) so these

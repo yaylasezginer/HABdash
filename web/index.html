@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>HABdash</title>
 <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
-<link rel="stylesheet" href="style.css?v=2" />
+<link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <div id="map"></div>
@@ -41,6 +41,18 @@
       <label for="toggle-outfalls">Sanitary outfalls</label>
       <input type="checkbox" id="toggle-outfalls" checked />
     </div>
+    <div class="row">
+      <label for="toggle-contaminants">Contaminants</label>
+      <input type="checkbox" id="toggle-contaminants" checked />
+    </div>
+    <div class="row" id="contaminants-subtabs">
+      <div class="segmented">
+        <button type="button" class="seg-btn active" data-contaminant="ecoli" title="E. coli (fecal coliform)">E. coli</button>
+        <button type="button" class="seg-btn" data-contaminant="psp" title="Paralytic Shellfish Poisoning Biotoxin">PSP</button>
+        <button type="button" class="seg-btn" data-contaminant="asp" title="Amnesic Shellfish Poisoning Toxin">ASP</button>
+      </div>
+    </div>
+    <p class="muted" id="contaminant-note"></p>
     <div id="meta">
       <p class="muted">Composite not generated yet.</p>
       <p class="muted">Run <code>pipeline/build_composite.py</code>, then reload.</p>
@@ -65,6 +77,16 @@
         <span>Sanitary outfall</span>
         <span class="swatch swatch-dot" style="background:#6b4226"></span>
       </div>
+      <div id="legend-contaminants">
+        <div class="legend-row">
+          <span>Testing site, below limit</span>
+          <span class="swatch swatch-dot" style="background:#ffffff; border:1px solid #556"></span>
+        </div>
+        <div class="legend-row">
+          <span>Testing site, above limit</span>
+          <span class="swatch swatch-dot" style="background:#e63946"></span>
+        </div>
+      </div>
     </div>
 
     <div id="scale-bar-row">
@@ -84,6 +106,8 @@
       sanitary outfalls.
       <a href="https://soggy.zoology.ubc.ca/geonetwork/srv/eng/catalog.search#/metadata/25ebea3f-f5df-4304-baae-d39065aacee3" target="_blank" rel="noopener">DFO Fishery Management Subareas</a>
       (UBC Zoology mirror - DFO's own subarea layer isn't published on a public API).
+      <a href="https://open.canada.ca/data/en/dataset/6417332a-7f37-49bd-8be9-ce0402deed2a" target="_blank" rel="noopener">ECCC Shellfish Water Classification Program</a>
+      fecal coliform ("E. coli") results. PSP/ASP biotoxin layers are placeholders pending a public data source.
     </p>
   </div>
 

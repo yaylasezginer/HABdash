@@ -33,6 +33,7 @@ HABdash/
     fetch_pfma.py        DFO Pacific Fishery Management subarea boundaries/labels, i.e. "shellfish harvest areas" (re-run occasionally to refresh)
     fetch_aquaculture.py BC finfish/shellfish facility locations from DFO (re-run anytime to refresh)
     fetch_outfalls.py    operational sanitary outfall locations from ECCC's WSER data (re-run anytime to refresh)
+    fetch_contaminants.py fecal coliform ("E. coli") shellfish testing sites from ECCC's SWCP data (re-run anytime to refresh)
   web/                 Static dashboard (MapLibre GL JS, no Mapbox token, no basemap tiles)
     index.html / app.js / style.css
     data/              chlorophyll PNGs + coastline/shellfish-area/aquaculture/outfalls GeoJSON + metadata land here
@@ -58,6 +59,7 @@ python fetch_coastline.py          # coastline (one-time, or again if you change
 python fetch_pfma.py               # shellfish harvest area (PFMA subarea) boundaries (re-run occasionally - DFO updates it periodically)
 python fetch_aquaculture.py        # BC aquaculture facilities (re-run occasionally - DFO updates it periodically)
 python fetch_outfalls.py           # sanitary outfall locations (re-run occasionally - ECCC updates it periodically)
+python fetch_contaminants.py       # shellfish contaminant testing sites (re-run anytime - ECCC updates it biannually)
 ```
 
 `build_composite.py` finds the most recent day Hakai has published,
@@ -195,6 +197,46 @@ approach as the aquaculture layer's 125m rings.
 Run `fetch_coastline.py` before `fetch_outfalls.py` if
 `web/data/coastline.geojson` doesn't exist yet - the outfalls script
 needs it for the distance filter.
+
+## Contaminants layer
+
+Shellfish contaminant testing sites, from ECCC's Shellfish Water
+Classification Program (SWCP):
+https://open.canada.ca/data/en/dataset/6417332a-7f37-49bd-8be9-ce0402deed2a
+
+The dashboard's UI has three sub-tabs - E. coli, PSP (Paralytic
+Shellfish Poisoning) Biotoxin, and ASP (Amnesic Shellfish Poisoning)
+Toxin - but only E. coli has a working fetch script right now; no public
+data source has been found yet for PSP or ASP results in this region,
+so their sub-tabs show no markers. `properties.contaminants` in the
+output GeoJSON is keyed by contaminant id, so adding a `fetch_psp.py`/
+`fetch_asp.py` later that writes a `"psp"`/`"asp"` key per site (same
+shape as `"ecoli"`) is all that's needed to light those tabs up - no
+other code changes.
+
+SWCP's own data is Canada-wide (six provinces) and includes long-retired
+sites; `fetch_contaminants.py` filters to British Columbia, within the
+HABdash ROI, and to sites whose `Status_Etat_Code` is `"1"` - undocumented
+in ECCC's own data dictionary, but checked empirically against sample
+recency (99.7% of `"1"` sites have a sample since 2023; 98% of `"0"`
+sites don't), so treated here as "still actively sampled".
+
+Each site's full fecal coliform ("E. coli", technically the broader
+fecal coliform group the lab assay measures) history is embedded
+directly in the GeoJSON as `[date, MPN/100mL]` pairs, so the dashboard
+can draw a time series on click with no second fetch. Marker color comes
+from each site's single most recent sample against 43 MPN/100mL - the
+Canadian Shellfish Sanitation Program's (CSSP) single-sample ceiling for
+an "Approved" growing area (the full standard is a multi-sample
+statistic over a survey - median/geometric mean &le;14 MPN/100mL AND no
+more than 10% of samples over 43 - which a single reading can't
+reproduce):
+https://inspection.canada.ca/en/food-guidance-commodity/fish/canadian-shellfish-sanitation-program
+
+The biohazard marker icon is Wikimedia Commons' `Biohazard_symbol.svg`
+("ineligible for copyright ... common property"), rasterized at runtime
+in `app.js` with the color swapped per site status - not loaded as an
+external image, since it's small enough to inline as an SVG data URI.
 
 ## Map library note
 
