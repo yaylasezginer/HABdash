@@ -85,7 +85,6 @@ html, body { height: 100%; margin: 0; }
   color: #c3ccd6;
 }
 .legend-row:first-child { margin-top: 0; }
-.legend-unit { font-size: 10.5px; color: #8b97a6; }
 .swatch {
   display: inline-block;
   width: 11px;
@@ -178,3 +177,4 @@ html, body { height: 100%; margin: 0; }
 }
 .contaminant-popup .reading.above { color: #ff6b6b; }
 .contaminant-popup .reading.below { color: #bfe3c9; }
+.contaminant-popup .unit-caption { margin-top: 3px; font-size: 10.5px; }

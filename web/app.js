@@ -310,14 +310,12 @@ async function makeBiohazardIcon(color, size = 48) {
 
 // Three ids the UI's sub-tabs cover - only "ecoli" currently has a
 // fetch script/data file behind it (see pipeline/fetch_contaminants.py).
-// Keep labels/units in sync with CONTAMINANT_THRESHOLDS in
-// pipeline/config.py - duplicated here since psp/asp have no GeoJSON of
-// their own yet to read a unit back out of (ecoli's legend caption uses
-// the loaded data's own "unit" field instead, see loadContaminants).
 const CONTAMINANT_TABS = ["ecoli", "psp", "asp"];
-const CONTAMINANT_LABELS = { ecoli: "E. coli", psp: "PSP Biotoxin", asp: "ASP Toxin" };
-const CONTAMINANT_UNITS = { ecoli: "Most Probable Number per 100 mL", psp: "µg/100g", asp: "ppm" };
 let activeContaminantTab = "ecoli";
+
+// Spelled-out acronym definitions, shown once as a caption under a
+// site's time series popup rather than in the always-visible legend.
+const UNIT_DEFINITIONS = { ecoli: "MPN = Most Probable Number" };
 
 function drawTimeSeries(canvas, series, limit, unit) {
   const ctx = canvas.getContext("2d");
@@ -447,6 +445,10 @@ function showContaminantPopup(feature) {
   const reading = document.createElement("div");
   container.appendChild(reading);
 
+  const unitCaption = document.createElement("div");
+  unitCaption.className = "muted unit-caption";
+  container.appendChild(unitCaption);
+
   function render(id) {
     const c = contaminants[id];
     drawTimeSeries(canvas, c.series, c.regulatory_limit, c.unit);
@@ -454,6 +456,7 @@ function showContaminantPopup(feature) {
     reading.textContent =
       `Latest: ${c.latest_value} ${c.unit} on ${c.latest_date} ` +
       `(limit ${c.regulatory_limit} ${c.unit}, ${c.status} limit)`;
+    unitCaption.textContent = UNIT_DEFINITIONS[id] || "";
   }
 
   render(initial);
@@ -467,15 +470,9 @@ function showContaminantPopup(feature) {
 
 function updateContaminantNote() {
   const note = document.getElementById("contaminant-note");
-  if (note) {
-    note.textContent =
-      activeContaminantTab === "ecoli" ? "" : "No public data source found yet for this contaminant.";
-  }
-  const unitEl = document.getElementById("legend-contaminants-unit");
-  if (unitEl) {
-    unitEl.textContent =
-      `${CONTAMINANT_LABELS[activeContaminantTab]} (${CONTAMINANT_UNITS[activeContaminantTab]})`;
-  }
+  if (!note) return;
+  note.textContent =
+    activeContaminantTab === "ecoli" ? "" : "No public data source found yet for this contaminant.";
 }
 
 async function loadContaminants() {
@@ -507,13 +504,7 @@ async function loadContaminants() {
       layout: {
         "icon-image": ["case", ["==", ["get", "status"], "above"], "biohazard-red", "biohazard-white"],
         "icon-size": 0.5,
-        // Always render every site regardless of zoom, same as the
-        // aquaculture/outfalls circle layers (which have no collision
-        // detection to begin with) - a symbol layer defaults to hiding
-        // overlapping icons and revealing more as you zoom in, which
-        // made the site count look like it was changing with zoom.
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
+        "icon-allow-overlap": false,
       },
     });
 
