@@ -1,0 +1,103 @@
+{
+  "generated_at": "2026-12-18T18:29:21Z",
+  "bounds": {
+    "south": 46.0,
+    "north": 60.5,
+    "west": -145.0,
+    "east": -122.0
+  },
+  "chlorophyll": {
+    "units": "mg/m^3",
+    "scale": "log10",
+    "min": 0.15,
+    "max": 40.0,
+    "colormap": "cmo.algae",
+    "colorbar_stops": [
+      {
+        "value": 0.15,
+        "color": "#d6f9cf"
+      },
+      {
+        "value": 0.302,
+        "color": "#aedca2"
+      },
+      {
+        "value": 0.606,
+        "color": "#84c379"
+      },
+      {
+        "value": 1.219,
+        "color": "#50ac59"
+      },
+      {
+        "value": 2.449,
+        "color": "#11934f"
+      },
+      {
+        "value": 4.924,
+        "color": "#0c7748"
+      },
+      {
+        "value": 9.898,
+        "color": "#185a3a"
+      },
+      {
+        "value": 19.898,
+        "color": "#193e28"
+      },
+      {
+        "value": 40.0,
+        "color": "#112414"
+      }
+    ]
+  },
+  "composites": {
+    "weekly": {
+      "file": "weekly.png",
+      "window_start": "2026-12-11",
+      "window_end": "2026-12-17",
+      "image_coordinates": [
+        [
+          -138.99326263536912,
+          59.490084280153376
+        ],
+        [
+          -121.505685070929,
+          59.490084280153376
+        ],
+        [
+          -121.505685070929,
+          47.008523907347495
+        ],
+        [
+          -138.99326263536912,
+          47.008523907347495
+        ]
+      ]
+    },
+    "monthly": {
+      "file": "monthly.png",
+      "window_start": "2026-11-18",
+      "window_end": "2026-12-17",
+      "image_coordinates": [
+        [
+          -138.99326263536912,
+          59.490084280153376
+        ],
+        [
+          -121.505685070929,
+          59.490084280153376
+        ],
+        [
+          -121.505685070929,
+          47.008523907347495
+        ],
+        [
+          -138.99326263536912,
+          47.008523907347495
+        ]
+      ]
+    }
+  },
+  "source": "Hakai Institute, daily Sentinel-3A/3B OLCI chlorophyll-a (POLYMER atmospheric correction, 300m native), per-pixel median across all non-cloudy days in the window. https://catalogue.hakai.org/erddap/griddap/sentinel_3A_POLYMER.html"
+}

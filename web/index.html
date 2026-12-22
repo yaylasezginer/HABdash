@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HABdash</title>
+<link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+<link rel="stylesheet" href="style.css?v=2" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="panel">
+    <h1>HABdash</h1>
+    <p class="subtitle">Pacific Northwest &ndash; Gulf of Alaska Chlorophyll</p>
+
+    <div class="row">
+      <label>Composite</label>
+      <div class="segmented">
+        <button type="button" class="seg-btn active" data-window="weekly">Weekly</button>
+        <button type="button" class="seg-btn" data-window="monthly">Monthly</button>
+      </div>
+    </div>
+    <div class="row">
+      <label for="toggle-composite">Chlorophyll layer</label>
+      <input type="checkbox" id="toggle-composite" checked />
+    </div>
+    <div class="row">
+      <label for="opacity">Overlay opacity</label>
+      <input type="range" id="opacity" min="0" max="100" value="90" />
+    </div>
+    <div class="row">
+      <label for="toggle-pfma">Shellfish harvest area</label>
+      <input type="checkbox" id="toggle-pfma" checked />
+    </div>
+    <div class="row">
+      <label for="toggle-aquaculture">Aquaculture farms</label>
+      <input type="checkbox" id="toggle-aquaculture" checked />
+    </div>
+    <div class="row">
+      <label for="toggle-outfalls">Sanitary outfalls</label>
+      <input type="checkbox" id="toggle-outfalls" checked />
+    </div>
+    <div id="meta">
+      <p class="muted">Composite not generated yet.</p>
+      <p class="muted">Run <code>pipeline/build_composite.py</code>, then reload.</p>
+    </div>
+
+    <div id="legend">
+      <div class="legend-row" id="legend-composite">
+        <span>Chlorophyll-a (mg/m&sup3;)</span>
+      </div>
+      <div id="colorbar"><canvas id="colorbar-canvas" width="240" height="14"></canvas></div>
+      <div id="colorbar-ticks"></div>
+
+      <div class="legend-row" id="legend-pfma">
+        <span>Shellfish harvest area</span>
+        <span class="swatch swatch-line" style="background:#6fa8c9"></span>
+      </div>
+      <div class="legend-row" id="legend-aquaculture">
+        <span>Aquaculture farm</span>
+        <span class="swatch swatch-dot" style="background:#e63946"></span>
+      </div>
+      <div class="legend-row" id="legend-outfalls">
+        <span>Sanitary outfall</span>
+        <span class="swatch swatch-dot" style="background:#6b4226"></span>
+      </div>
+    </div>
+
+    <div id="scale-bar-row">
+      <div id="scale-bar"><div id="scale-bar-fill"></div></div>
+      <span id="scale-bar-label">&ndash;</span>
+    </div>
+
+    <p class="source" id="source-text">
+      Data sources:
+      <a href="https://catalogue.hakai.org/erddap/griddap/sentinel_3A_POLYMER.html" target="_blank" rel="noopener">Hakai Institute</a>,
+      daily Sentinel-3 OLCI chlorophyll-a (POLYMER).
+      <a href="https://www.soest.hawaii.edu/pwessel/gshhg/" target="_blank" rel="noopener">GSHHG</a>
+      coastline (Wessel &amp; Smith).
+      <a href="https://www.dfo-mpo.gc.ca/aquaculture/bc-cb/maps-cartes-eng.html" target="_blank" rel="noopener">Fisheries and Oceans Canada</a>
+      aquaculture facilities.
+      <a href="https://data-donnees.az.ec.gc.ca/api/file?path=%2Fsubstances%2Fplaninfrastruture%2Fwastewater-systems-effluent-regulations-reported-data%2FResaeu-Wser-identification.csv" target="_blank" rel="noopener">ECCC Wastewater Systems Effluent Regulations</a>
+      sanitary outfalls.
+      <a href="https://soggy.zoology.ubc.ca/geonetwork/srv/eng/catalog.search#/metadata/25ebea3f-f5df-4304-baae-d39065aacee3" target="_blank" rel="noopener">DFO Fishery Management Subareas</a>
+      (UBC Zoology mirror - DFO's own subarea layer isn't published on a public API).
+    </p>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

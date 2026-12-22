@@ -1,0 +1,9 @@
+data/raw/*
+!data/raw/.gitkeep
+data/composite/*
+!data/composite/.gitkeep
+__pycache__/
+*.pyc
+.env
+pipeline/.gshhg_cache/
+.ipynb_checkpoints/
